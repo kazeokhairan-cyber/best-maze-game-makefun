@@ -8,8 +8,8 @@ import { roundRect } from './minimap.js';
 export const BUTTONS = {
   flare: { x: PANEL.x + 18, y: 612, width: 138, height: 52, label: 'FLARE' },
   breakWall: { x: PANEL.x + 164, y: 612, width: 138, height: 52, label: 'BREAK' },
-  pause: { x: VIEW.width - 196, y: 22, width: 84, height: 52, label: 'PAUSE' },
-  mute: { x: VIEW.width - 100, y: 22, width: 84, height: 52, label: 'SOUND' },
+  pause: { x: VIEW.width - 212, y: 22, width: 96, height: 52, label: 'PAUSE' },
+  mute: { x: VIEW.width - 108, y: 22, width: 92, height: 52, label: 'SOUND' },
 };
 
 function pill(ctx, x, y, width, label, value, colour) {
@@ -46,30 +46,33 @@ export function drawTopHud(ctx, game) {
   ctx.fillText('Lantern Labyrinth', 28, 34);
   ctx.fillStyle = PALETTE.gold;
   ctx.font = '800 19px system-ui, sans-serif';
-  ctx.fillText(`Level ${game.levelIndex + 1}/6 · ${game.level.name}`, 28, 66);
+  const levelLabel = `Level ${game.levelIndex + 1}/6 · ${game.level.name}`;
+  ctx.fillText(levelLabel, 28, 66);
+  const levelLabelWidth = ctx.measureText(levelLabel).width;
 
   const overPar = game.elapsed > game.level.par;
-  pill(ctx, 392, 18, 138, 'TIME', formatClock(game.elapsed), overPar ? PALETTE.rose : PALETTE.ink);
-  pill(ctx, 542, 18, 122, 'STEPS', String(game.steps), PALETTE.ink);
-  pill(ctx, 676, 18, 150, 'SCORE', String(game.score), PALETTE.gold);
+  pill(ctx, 434, 18, 138, `TIME · PAR ${formatClock(game.level.par)}`, formatClock(game.elapsed), overPar ? PALETTE.rose : PALETTE.ink);
+  pill(ctx, 584, 18, 112, 'STEPS', String(game.steps), PALETTE.ink);
+  pill(ctx, 708, 18, 138, 'SCORE', String(game.score), PALETTE.gold);
 
-  // Keys, stars and hearts as icon rows.
+  // Keys and stars as an icon row.
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, 838, 18, 226, 58, 14); ctx.fill();
+  roundRect(ctx, 858, 18, 202, 58, 14); ctx.fill();
   ctx.strokeStyle = PALETTE.panelEdge; ctx.lineWidth = 2; ctx.stroke();
-  drawKeyShape(ctx, 868, 47, 15, game.keysHeld > 0 ? '#ffe27a' : 'rgba(255,226,122,0.30)');
+  drawKeyShape(ctx, 886, 47, 15, game.keysHeld > 0 ? '#ffe27a' : 'rgba(255,226,122,0.30)');
   ctx.fillStyle = PALETTE.ink;
   ctx.font = '900 24px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`×${game.keysHeld}`, 892, 48);
-  drawStarShape(ctx, 952, 47, 16, PALETTE.gold);
-  ctx.fillText(`${game.starsCollected}/${game.stars.length}`, 974, 48);
+  ctx.fillText(`×${game.keysHeld}`, 910, 48);
+  drawStarShape(ctx, 966, 47, 16, PALETTE.gold);
+  ctx.fillText(`${game.starsCollected}/${game.stars.length}`, 988, 48);
   ctx.restore();
 
-  // Hearts sit under the icon pill, large and countable.
+  // Hearts follow the level name, large and countable, never overlapping it.
   ctx.save();
+  const heartsX = 28 + levelLabelWidth + 26;
   for (let i = 0; i < game.player.maxHearts; i++) {
-    drawHeart(ctx, 282 + i * 28, 66, 11, i < game.player.hearts);
+    drawHeart(ctx, heartsX + i * 28, 66, 11, i < game.player.hearts);
   }
   ctx.restore();
   drawButton(ctx, BUTTONS.pause, game.state === 'paused' ? 'RESUME' : '❚❚ PAUSE', false);

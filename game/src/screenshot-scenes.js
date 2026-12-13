@@ -61,6 +61,12 @@ function stageRun(game, fraction, { openFirstDoor = false } = {}) {
   game.elapsed = game.level.par * fraction * 1.18;
   game.score = collected * 150 + game.steps * 2 + 400;
   placePlayerAt(game, walked[walked.length - 1]);
+  // Breadcrumb footprints along the walked route, and the click-to-walk
+  // dotted path ahead toward the exit — both exactly as in real play.
+  game.trail = walked.map((cell) => ({ x: cell.x, y: cell.y }));
+  exploreAlong(game, solution.slice(upto, upto + 9), 1);
+  game.player.path = solution.slice(upto, upto + 9).map((cell) => ({ x: cell.x, y: cell.y }));
+  game.player.pathTarget = solution[Math.min(solution.length - 1, upto + 8)];
   // Make sure the exit reads as the goal: explored and glowing.
   exploreAlong(game, [game.exit], 2);
   exploreAlong(game, solution.slice(-6), 1);
@@ -78,7 +84,7 @@ export function applyShotScene(game, shot) {
     game.player.hearts = 3;
     game.flaresLeft = 2;
     game.state = 'playing';
-    game.toast = 'Key found — one door still bars the EXIT!';
+    game.toast = 'Key found — one locked door still bars the EXIT!';
     game.toastFor = 99;
   } else if (shot === 'deep') {
     game.loadLevel(4); // Sentinel Spiral: bigger, darker, more sentries

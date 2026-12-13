@@ -20,24 +20,26 @@ export function drawMinimap(ctx, game, box) {
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = PALETTE.ink;
-  ctx.font = '700 17px system-ui, sans-serif';
+  ctx.font = '900 18px system-ui, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('MAP — fills as you explore', box.x + 14, box.y + 19);
   const exploredPct = Math.round(100 * game.explored.size / (maze.cols * maze.rows));
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.gold;
+  ctx.font = '900 20px system-ui, sans-serif';
   ctx.fillText(`${exploredPct}%`, box.x + box.width - 14, box.y + 19);
 
-  // Explored floor cells.
+  // Explored floor cells: bright against the near-black unexplored, so the
+  // map visibly fills in corridor by corridor.
   for (let y = 0; y < maze.rows; y++) {
     for (let x = 0; x < maze.cols; x++) {
       const seen = game.explored.has(cellKey(x, y));
-      ctx.fillStyle = seen ? '#39468c' : '#171e47';
+      ctx.fillStyle = seen ? '#4a5cb4' : '#10163a';
       ctx.fillRect(ox + x * scale, oy + y * scale, scale, scale);
     }
   }
   // Walls of explored cells, so corridors read as a real map.
-  ctx.strokeStyle = '#a48bff';
+  ctx.strokeStyle = '#c4b0ff';
   ctx.lineWidth = Math.max(1.4, scale * 0.16);
   ctx.beginPath();
   for (let y = 0; y < maze.rows; y++) {
@@ -79,15 +81,48 @@ export function drawMinimap(ctx, game, box) {
     ctx.textAlign = 'center';
     ctx.fillText('EXIT', ox + (game.exit.x + 0.5) * scale, oy + (game.exit.y + 0.5) * scale + 0.5);
   }
-  // Keeper: gold dot with a white core and a soft ring.
+  // Sentry wardens the lantern has revealed, as rose dots.
+  for (const sentry of game.sentries) {
+    if (!game.explored.has(cellKey(Math.floor(sentry.x), Math.floor(sentry.y)))) continue;
+    ctx.beginPath();
+    ctx.arc(ox + sentry.x * scale, oy + sentry.y * scale, Math.max(3.5, scale * 0.30), 0, Math.PI * 2);
+    ctx.fillStyle = PALETTE.rose; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  // Keeper: gold dot with a white core and a pulsing ring.
   const px = ox + game.player.x * scale, py = oy + game.player.y * scale;
-  ctx.beginPath(); ctx.arc(px, py, scale * 0.52, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,211,77,0.85)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.beginPath(); ctx.arc(px, py, scale * 0.34, 0, Math.PI * 2);
+  const ringPulse = 1 + 0.18 * Math.sin(game.time * 4.2);
+  ctx.beginPath(); ctx.arc(px, py, Math.max(7, scale * 0.62) * ringPulse, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,211,77,0.9)'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(px, py, Math.max(5, scale * 0.40), 0, Math.PI * 2);
   ctx.fillStyle = PALETTE.gold; ctx.fill();
-  ctx.beginPath(); ctx.arc(px, py, scale * 0.16, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.arc(px, py, Math.max(2.4, scale * 0.19), 0, Math.PI * 2);
   ctx.fillStyle = '#fff7dd'; ctx.fill();
+  drawMapLegend(ctx, box);
   ctx.restore();
+}
+
+// One-line legend so every marker on the filling map explains itself.
+function drawMapLegend(ctx, box) {
+  const y = box.y + box.height - 17;
+  const items = [
+    [PALETTE.gold, 'you'],
+    [PALETTE.mint, 'EXIT'],
+    ['#ffe27a', 'key'],
+    ['#c98a3d', 'door'],
+    [PALETTE.rose, 'sentry'],
+  ];
+  ctx.font = '700 12.5px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  let x = box.x + 16;
+  for (const [colour, label] of items) {
+    ctx.fillStyle = colour;
+    ctx.beginPath(); ctx.arc(x + 5, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = PALETTE.dim;
+    ctx.textAlign = 'left';
+    ctx.fillText(label, x + 14, y + 0.5);
+    x += 14 + ctx.measureText(label).width + 10;
+  }
 }
 
 export function roundRect(ctx, x, y, w, h, r) {

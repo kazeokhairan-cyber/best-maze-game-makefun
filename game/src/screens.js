@@ -76,7 +76,7 @@ export function drawTitleScreen(ctx, game) {
     ['🗝', 'Find keys to open the locked doors barring the way out.'],
     ['★', 'Grab stars in the dead ends — detours pay, if you survive them.'],
     ['✦', 'Flares (F) reveal a whole wing. Breaks (SPACE) cut through a wall.'],
-    ['♥', 'Sentry wisps and spike runes cost hearts and precious seconds.'],
+    ['♥', 'Sentry wardens and spike runes cost hearts and precious seconds.'],
     ['◎', 'Your map fills in as you explore. Reach the glowing EXIT portal.'],
   ];
   lines.forEach(([icon, text], i) => {

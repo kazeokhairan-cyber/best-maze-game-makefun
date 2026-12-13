@@ -1,7 +1,7 @@
 // Lantern Labyrinth — game state and the main loop. You are the keeper of
 // a lantern in six procedural labyrinths: the map fills in as your light
 // explores, keys open the doors barring the exit portal, stars reward
-// detours, and sentry wisps plus spike runes make every wrong turn cost
+// detours, and sentry wardens plus spike runes make every wrong turn cost
 // hearts and seconds. Flares reveal a wing; wall-breaks cut a shortcut.
 import { BOARD, HURT_PENALTY_SECONDS, PANEL, TRAP_PENALTY_SECONDS, VIEW, clamp } from './config.js';
 import { LEVELS } from './levels.js';
@@ -14,7 +14,7 @@ import { boardGeometry, drawMazeBoard } from './render.js';
 import { drawMinimap } from './minimap.js';
 import { BUTTONS, drawSidePanel, drawToast, drawTopHud } from './hud.js';
 import { drawGameOver, drawLevelComplete, drawPause, drawTitleScreen, drawVictory } from './screens.js';
-import { applyShotScene } from './shots.js';
+import { applyShotScene } from './screenshot-scenes.js';
 import { makeRng } from './random.js';
 
 const canvas = document.getElementById('game');
@@ -81,6 +81,7 @@ class LanternLabyrinth {
     this.flaresLeft = this.level.flares;
     this.breaksLeft = this.level.breaks;
     this.flareGlow = 0;
+    this.trail = [{ x: this.start.x, y: this.start.y }]; // breadcrumb footprints
     this.slowFor = 0;
     this.bumpCooldown = 0;
     this.doorHintCooldown = 0;
@@ -203,6 +204,8 @@ class LanternLabyrinth {
   // ---- events -----------------------------------------------------------
   onEnterCell(cx, cy) {
     this.score += 2;
+    this.trail.push({ x: cx, y: cy });
+    if (this.trail.length > 400) this.trail.splice(0, this.trail.length - 400);
     for (const star of this.stars) {
       if (!star.taken && star.x === cx && star.y === cy) {
         star.taken = true;

@@ -1,4 +1,4 @@
-// Sentry wisps patrol the labyrinth. Each one wanders between far cells;
+// Sentry wardens patrol the labyrinth. Each one wanders between far cells;
 // if it comes within sight of the keeper (and roughly down a corridor) it
 // gives chase. A touch costs a heart and 8 seconds — the price of a wrong
 // turn taken at the wrong moment.

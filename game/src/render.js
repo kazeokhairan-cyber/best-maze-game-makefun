@@ -1,6 +1,6 @@
 // Drawing the labyrinth itself: stone floors that brighten inside the
 // lantern's radius and stay remembered once explored, violet brick walls,
-// the glowing exit portal, keys, doors, stars, spike runes, sentry wisps
+// the glowing exit portal, keys, doors, stars, spike runes, sentry wardens
 // and the keeper with her lantern. Pure canvas, no image assets.
 import { BOARD, PALETTE, clamp } from './config.js';
 import { cellAt, cellKey } from './maze-generator.js';
@@ -36,11 +36,15 @@ export function drawMazeBoard(ctx, game) {
   const geo = boardGeometry(game);
   const { maze } = game;
   ctx.save();
-  // Board backdrop and frame.
+  // Board backdrop and frame, hugging the maze itself so no dead strips
+  // of empty panel surround it whatever the level's aspect ratio.
   ctx.fillStyle = '#0d1233';
-  roundRect(ctx, BOARD.x - 6, BOARD.y - 6, BOARD.width + 12, BOARD.height + 12, 16);
+  roundRect(ctx, geo.ox - 10, geo.oy - 10, geo.width + 20, geo.height + 20, 16);
   ctx.fill();
-  ctx.strokeStyle = PALETTE.panelEdge; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = '#46539e'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(141,107,255,0.35)'; ctx.lineWidth = 6;
+  roundRect(ctx, geo.ox - 13, geo.oy - 13, geo.width + 26, geo.height + 26, 19);
+  ctx.stroke();
 
   // Floors: lit near the lantern, remembered where explored, dark beyond.
   for (let y = 0; y < maze.rows; y++) {
@@ -49,10 +53,12 @@ export function drawMazeBoard(ctx, game) {
       const light = lightAt(game, x, y);
       const checker = (x + y) % 2 === 0;
       let colour;
-      if (!seen) colour = checker ? '#161d4a' : '#131a42';
+      if (!seen) colour = checker ? '#141b45' : '#11173c';
       else {
-        const base = checker ? PALETTE.floorSeen : '#232c57';
-        colour = mixColour(base, checker ? '#5465b8' : '#4859a8', Math.pow(light, 1.4));
+        // Explored floor is markedly brighter than the dark beyond, so the
+        // filled-in map reads at a glance even shrunk to a thumbnail.
+        const base = checker ? '#33418a' : '#2b377c';
+        colour = mixColour(base, checker ? '#6d80d8' : '#5d70c8', Math.pow(light, 1.4));
       }
       ctx.fillStyle = colour;
       ctx.fillRect(geo.ox + x * geo.cell, geo.oy + y * geo.cell, geo.cell + 0.5, geo.cell + 0.5);
@@ -71,6 +77,7 @@ export function drawMazeBoard(ctx, game) {
   drawDoors(ctx, game, geo);
   drawWalls(ctx, game, geo);
   drawStartAndExit(ctx, game, geo);
+  drawBreadcrumbTrail(ctx, game, geo);
   drawPathHint(ctx, game, geo);
   for (const sentry of game.sentries) drawSentry(ctx, game, geo, sentry);
   drawKeeper(ctx, game, geo);
@@ -82,7 +89,7 @@ export function drawMazeBoard(ctx, game) {
 
 function drawWalls(ctx, game, geo) {
   const { maze } = game;
-  const thick = Math.max(3.5, geo.cell * 0.22);
+  const thick = Math.max(4, geo.cell * 0.26);
   ctx.lineCap = 'round';
   for (let y = 0; y < maze.rows; y++) {
     for (let x = 0; x < maze.cols; x++) {
@@ -142,6 +149,18 @@ function drawStartAndExit(ctx, game, geo) {
   const explored = game.explored.has(cellKey(game.exit.x, game.exit.y));
   const pulse = 1 + 0.10 * Math.sin(game.time * 3.6);
   ctx.save();
+  // A beacon beam rises from the portal: the way out is findable from
+  // anywhere on the board, explored or not.
+  const beam = ctx.createLinearGradient(ex, ey - geo.cell * 2.6, ex, ey);
+  beam.addColorStop(0, 'rgba(77,255,195,0)');
+  beam.addColorStop(1, explored ? 'rgba(77,255,195,0.42)' : 'rgba(77,255,195,0.20)');
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(ex - geo.cell * 0.30, ey);
+  ctx.lineTo(ex - geo.cell * 0.07, ey - geo.cell * 2.6);
+  ctx.lineTo(ex + geo.cell * 0.07, ey - geo.cell * 2.6);
+  ctx.lineTo(ex + geo.cell * 0.30, ey);
+  ctx.closePath(); ctx.fill();
   const halo = ctx.createRadialGradient(ex, ey, 2, ex, ey, geo.cell * 1.5 * pulse);
   halo.addColorStop(0, explored ? 'rgba(77,255,195,0.75)' : 'rgba(77,255,195,0.28)');
   halo.addColorStop(1, 'rgba(77,255,195,0)');
@@ -159,15 +178,15 @@ function drawStartAndExit(ctx, game, geo) {
   ctx.rotate(-game.time * 0.9);
   ctx.fillStyle = explored ? '#d8fff1' : 'rgba(216,255,241,0.6)';
   ctx.beginPath(); ctx.arc(0, 0, geo.cell * 0.17 * pulse, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(4,40,30,0.88)';
-  const labelW = geo.cell * 1.06, labelH = Math.max(15, geo.cell * 0.42);
-  roundRect(ctx, -labelW / 2, geo.cell * 0.48, labelW, labelH, labelH / 2);
+  ctx.fillStyle = 'rgba(4,40,30,0.92)';
+  const labelW = Math.max(52, geo.cell * 1.35), labelH = Math.max(19, geo.cell * 0.50);
+  roundRect(ctx, -labelW / 2, geo.cell * 0.50, labelW, labelH, labelH / 2);
   ctx.fill();
-  ctx.strokeStyle = PALETTE.mint; ctx.lineWidth = 1.6; ctx.stroke();
-  ctx.fillStyle = '#a9ffe0';
-  ctx.font = `900 ${Math.max(10, geo.cell * 0.32)}px system-ui, sans-serif`;
+  ctx.strokeStyle = PALETTE.mint; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#c8ffec';
+  ctx.font = `900 ${Math.max(13, geo.cell * 0.38)}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('EXIT', 0, geo.cell * 0.48 + labelH / 2 + 0.5);
+  ctx.fillText('EXIT', 0, geo.cell * 0.50 + labelH / 2 + 0.5);
   ctx.restore();
 }
 
@@ -286,20 +305,112 @@ function drawDoors(ctx, game, geo) {
   }
 }
 
+// The keeper's own footprints: a fading dotted trail through every cell
+// she has walked, so backtracking — and a wrong turn — is visible.
+function drawBreadcrumbTrail(ctx, game, geo) {
+  const trail = game.trail || [];
+  if (trail.length < 2) return;
+  ctx.save();
+  const from = Math.max(0, trail.length - 90);
+  for (let i = from; i < trail.length; i++) {
+    const age = (i - from) / Math.max(1, trail.length - from);
+    const px = geo.ox + (trail[i].x + 0.5) * geo.cell;
+    const py = geo.oy + (trail[i].y + 0.5) * geo.cell;
+    ctx.fillStyle = `rgba(255,226,160,${0.10 + age * 0.42})`;
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(1.6, geo.cell * (0.05 + age * 0.06)), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawPathHint(ctx, game, geo) {
   const path = game.player.path;
   if (!path.length) return;
   ctx.save();
-  ctx.fillStyle = 'rgba(255,211,77,0.75)';
   for (let i = 0; i < path.length; i += 1) {
     const px = geo.ox + (path[i].x + 0.5) * geo.cell;
     const py = geo.oy + (path[i].y + 0.5) * geo.cell;
-    ctx.beginPath(); ctx.arc(px, py, Math.max(2, geo.cell * 0.09), 0, Math.PI * 2); ctx.fill();
+    const pulse = 1 + 0.25 * Math.sin(game.time * 6 - i * 0.7);
+    ctx.fillStyle = 'rgba(255,211,77,0.28)';
+    ctx.beginPath(); ctx.arc(px, py, Math.max(3.5, geo.cell * 0.17) * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,230,160,0.95)';
+    ctx.beginPath(); ctx.arc(px, py, Math.max(2.2, geo.cell * 0.10) * pulse, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
 
 const SENTRY_COLOURS = ['#ff5d7a', '#ff8a5d', '#e05dff'];
+
+// A hunting sentry projects a translucent cone of sight toward the keeper.
+function drawSentryVisionCone(ctx, game, geo, sentry, px, py, colour) {
+  const angle = Math.atan2(game.player.y - sentry.y, game.player.x - sentry.x);
+  const reach = geo.cell * 3.4;
+  const cone = ctx.createRadialGradient(px, py, geo.cell * 0.3, px, py, reach);
+  cone.addColorStop(0, colour + '55');
+  cone.addColorStop(1, colour + '00');
+  ctx.fillStyle = cone;
+  ctx.beginPath();
+  ctx.moveTo(px, py);
+  ctx.arc(px, py, reach, angle - 0.42, angle + 0.42);
+  ctx.closePath(); ctx.fill();
+}
+
+// The sentry warden: a pointed hood and tattered cloak around a dark face
+// void with one great glowing eye that tracks the keeper.
+function drawHoodedWarden(ctx, game, geo, sentry, px, py, r, colour) {
+  const sway = Math.sin(sentry.bobPhase * 1.6) * r * 0.10;
+  // Tattered cloak: pointed hood peak, flared shoulders, jagged hem.
+  const cloak = ctx.createLinearGradient(px, py - r * 1.5, px, py + r * 1.2);
+  cloak.addColorStop(0, colour);
+  cloak.addColorStop(1, '#3a1030');
+  ctx.fillStyle = cloak;
+  ctx.beginPath();
+  ctx.moveTo(px + sway, py - r * 1.55);
+  ctx.quadraticCurveTo(px + r * 0.95, py - r * 0.75, px + r * 1.02, py + r * 0.35);
+  for (let i = 0; i <= 4; i++) {
+    const fx = px + r * 1.02 - (i / 4) * r * 2.04;
+    const fy = py + r * (i % 2 === 0 ? 1.18 : 0.78) + Math.sin(sentry.bobPhase * 2 + i * 1.9) * r * 0.10;
+    ctx.lineTo(fx, fy);
+  }
+  ctx.quadraticCurveTo(px - r * 0.95, py - r * 0.75, px + sway, py - r * 1.55);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(20,4,24,0.55)';
+  ctx.lineWidth = Math.max(1.4, r * 0.10);
+  ctx.stroke();
+  // Hood opening: a dark void.
+  ctx.fillStyle = '#160818';
+  ctx.beginPath();
+  ctx.ellipse(px + sway * 0.5, py - r * 0.42, r * 0.58, r * 0.68, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // One great eye, pupil tracking the keeper; it flares while chasing.
+  const lookX = clamp((game.player.x - sentry.x) * 0.10, -0.16, 0.16) * geo.cell;
+  const lookY = clamp((game.player.y - sentry.y) * 0.08, -0.12, 0.12) * geo.cell;
+  const eyeR = r * (sentry.chasing ? 0.40 : 0.32);
+  const eyeGlow = ctx.createRadialGradient(px + lookX, py - r * 0.42 + lookY, 1, px + lookX, py - r * 0.42 + lookY, eyeR * 2.2);
+  eyeGlow.addColorStop(0, 'rgba(255,240,200,0.9)');
+  eyeGlow.addColorStop(1, 'rgba(255,240,200,0)');
+  ctx.fillStyle = eyeGlow;
+  ctx.beginPath(); ctx.arc(px + lookX, py - r * 0.42 + lookY, eyeR * 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = sentry.chasing ? '#fff3c4' : '#ffe9b0';
+  ctx.beginPath(); ctx.arc(px + lookX, py - r * 0.42 + lookY, eyeR, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2a0a18';
+  ctx.beginPath(); ctx.arc(px + lookX * 1.5, py - r * 0.42 + lookY * 1.5, eyeR * 0.42, 0, Math.PI * 2); ctx.fill();
+  if (sentry.chasing) {
+    // Angry brow slash over the eye.
+    ctx.strokeStyle = '#2a0a18'; ctx.lineWidth = Math.max(2.2, r * 0.16); ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(px - r * 0.52, py - r * 1.02);
+    ctx.lineTo(px + r * 0.52, py - r * 0.78);
+    ctx.stroke();
+  }
+  // Clasp: a small dark gem at the throat.
+  ctx.fillStyle = '#160818';
+  ctx.beginPath(); ctx.arc(px, py + r * 0.38, r * 0.16, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = colour;
+  ctx.beginPath(); ctx.arc(px, py + r * 0.38, r * 0.09, 0, Math.PI * 2); ctx.fill();
+}
+
 function drawSentry(ctx, game, geo, sentry) {
   const seen = game.explored.has(cellKey(Math.floor(sentry.x), Math.floor(sentry.y)));
   if (!seen && Math.hypot(sentry.x - game.player.x, sentry.y - game.player.y) > game.level.lantern + 1) return;
@@ -312,31 +423,9 @@ function drawSentry(ctx, game, geo, sentry) {
   glow.addColorStop(0, colour + 'aa'); glow.addColorStop(1, colour + '00');
   ctx.fillStyle = glow;
   ctx.beginPath(); ctx.arc(px, py, r * 2.1, 0, Math.PI * 2); ctx.fill();
-  // Wisp body with a wavy tail.
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.arc(px, py - r * 0.15, r, Math.PI, 0);
-  for (let i = 0; i <= 4; i++) {
-    const fx = px + r - (i / 4) * r * 2;
-    const fy = py + r * 0.85 + Math.sin(sentry.bobPhase * 2 + i * 1.7) * r * 0.22;
-    ctx.lineTo(fx, fy);
-  }
-  ctx.closePath(); ctx.fill();
-  // Eyes: angry when chasing, sleepy on patrol.
-  const lookX = clamp((game.player.x - sentry.x) * 0.12, -0.14, 0.14) * geo.cell;
-  for (const side of [-1, 1]) {
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(px + side * r * 0.38, py - r * 0.28, r * 0.30, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#2a0a18';
-    ctx.beginPath(); ctx.arc(px + side * r * 0.38 + lookX, py - r * 0.28, r * 0.15, 0, Math.PI * 2); ctx.fill();
-    if (sentry.chasing) {
-      ctx.strokeStyle = '#2a0a18'; ctx.lineWidth = Math.max(2, r * 0.14); ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(px + side * r * 0.62, py - r * 0.78);
-      ctx.lineTo(px + side * r * 0.14, py - r * 0.52);
-      ctx.stroke();
-    }
-  }
+  // Vision cone while hunting: break line of sight and it fades.
+  if (sentry.chasing) drawSentryVisionCone(ctx, game, geo, sentry, px, py, colour);
+  drawHoodedWarden(ctx, game, geo, sentry, px, py, r, colour);
   if (sentry.chasing) {
     ctx.fillStyle = '#ffffff';
     ctx.font = `900 ${Math.max(13, geo.cell * 0.5)}px system-ui, sans-serif`;
@@ -346,15 +435,42 @@ function drawSentry(ctx, game, geo, sentry) {
   ctx.restore();
 }
 
+// A pulsing gold ring at the keeper's feet and a bobbing chevron overhead:
+// the player is findable in a single glance, even in a shrunk screenshot.
+function drawKeeperMarker(ctx, game, geo, px, py, r) {
+  const pulse = 1 + 0.14 * Math.sin(game.time * 4.2);
+  ctx.strokeStyle = 'rgba(255,211,77,0.30)';
+  ctx.lineWidth = Math.max(3, geo.cell * 0.10);
+  ctx.beginPath();
+  ctx.ellipse(px, py + r * 0.92, r * 1.35 * pulse, r * 0.48 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,230,160,0.95)';
+  ctx.lineWidth = Math.max(2, geo.cell * 0.055);
+  ctx.beginPath();
+  ctx.ellipse(px, py + r * 0.92, r * 1.18 * pulse, r * 0.42 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  const cy = py - r * 1.95 + Math.sin(game.time * 4.2) * r * 0.16;
+  ctx.fillStyle = PALETTE.gold;
+  ctx.beginPath();
+  ctx.moveTo(px - r * 0.42, cy - r * 0.34);
+  ctx.lineTo(px + r * 0.42, cy - r * 0.34);
+  ctx.lineTo(px, cy + r * 0.30);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,58,0,0.8)';
+  ctx.lineWidth = Math.max(1.2, r * 0.08);
+  ctx.stroke();
+}
+
 function drawKeeper(ctx, game, geo) {
   const player = game.player;
   const px = geo.ox + player.x * geo.cell;
   const py = geo.oy + player.y * geo.cell;
-  const r = geo.cell * 0.38;
+  const r = geo.cell * 0.44;
   const bob = player.moving ? Math.abs(Math.sin(player.walkPhase)) * geo.cell * 0.07 : Math.sin(game.time * 2) * geo.cell * 0.02;
   const blink = player.invulnerableFor > 0 && Math.floor(game.time * 12) % 2 === 0;
   ctx.save();
   if (blink) ctx.globalAlpha = 0.45;
+  drawKeeperMarker(ctx, game, geo, px, py, r);
   // Shadow.
   ctx.fillStyle = 'rgba(4,6,24,0.45)';
   ctx.beginPath(); ctx.ellipse(px, py + r * 0.95, r * 0.85, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
@@ -416,8 +532,8 @@ function drawLanternGlow(ctx, game, geo) {
   const py = geo.oy + game.player.y * geo.cell;
   const radius = (game.level.lantern + 0.8 + (game.flareGlow > 0 ? 4.5 * game.flareGlow : 0)) * geo.cell;
   const glow = ctx.createRadialGradient(px, py, geo.cell * 0.4, px, py, radius);
-  glow.addColorStop(0, 'rgba(255,205,105,0.20)');
-  glow.addColorStop(0.65, 'rgba(255,190,90,0.07)');
+  glow.addColorStop(0, 'rgba(255,205,105,0.34)');
+  glow.addColorStop(0.55, 'rgba(255,190,90,0.14)');
   glow.addColorStop(1, 'rgba(255,190,90,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(BOARD.x, BOARD.y, BOARD.width, BOARD.height);
